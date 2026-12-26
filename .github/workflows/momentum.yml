@@ -1,0 +1,45 @@
+name: Yahoo board momentum to X
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Restore comment-count snapshot
+        uses: actions/cache@v4
+        with:
+          path: data/comment-counts.json
+          key: yahoo-comment-counts-${{ github.run_id }}
+          restore-keys: |
+            yahoo-comment-counts-
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m unittest -v
+
+      - name: Post momentum ranking
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+          TOP_N: "10"
+          MAX_CANDIDATES: "40"
+        run: python main.py
